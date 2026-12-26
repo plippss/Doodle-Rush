@@ -6,7 +6,7 @@
 <title>Doodle Rush</title>
 <meta name="claude:search" content="Daily drawing game: draw seven words, 15 seconds each, while an AI tries to guess them. Shrinking timer bar and a result screen to share.">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/ml5@1.1.0/dist/ml5.js"></script>
+<script src="https://unpkg.com/ml5@0.12.2/dist/ml5.min.js"></script>
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f0ff;--fg:#1d1638;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15102b;--fg:#f1eeff}}
@@ -50,16 +50,19 @@ const say=(t,hit)=>{const el=document.createElement('span');el.className='pop'+(
 function crop(){
   const d=x.getImageData(0,0,400,400).data;let a=400,b=400,c=0,e=0;
   for(let y=0;y<400;y+=2)for(let i=0;i<400;i+=2)if(d[(y*400+i)*4]<128){a=Math.min(a,i);b=Math.min(b,y);c=Math.max(c,i);e=Math.max(e,y)}
-  const size=Math.max(c-a,e-b,40)+40,o=document.createElement('canvas'),g=o.getContext('2d');
+  const size=Math.max(c-a,e-b,40)*1.15,o=document.createElement('canvas'),g=o.getContext('2d');
   o.width=o.height=280;g.fillStyle='#fff';g.fillRect(0,0,280,280);
-  g.drawImage(cv,(a+c-size)/2,(b+e-size)/2,size,size,0,0,280,280);return o;
+  // Linien verdicken, sonst gehen sie beim Verkleinern auf 28x28 verloren
+  g.globalCompositeOperation='darken';
+  for(let dx=-6;dx<=6;dx+=3)for(let dy=-6;dy<=6;dy+=3)g.drawImage(cv,(a+c-size)/2,(b+e-size)/2,size,size,dx,dy,280,280);
+  return o;
 }
 const clean=s=>String(s).toLowerCase().replace(/[^a-z]/g,'');
 const match=(g,w)=>{g=clean(g);return g===w||g===w+'s'||g===w+'es'};
 function look(){
   const round=r;sent=ink;
   busy=(async()=>{
-    const res=await ai.classify(crop());
+    const res=await ai.classify(crop(),10);
     if(round!==r||won)return;
     // Ab Runde 5 zählen die Top 5, davor die Top 3
     const hit=res.slice(0,r<4?3:5).some(v=>match(v.label,clean(words[r])));
@@ -88,7 +91,7 @@ async function finish(){
   }
   results.push({ok:won,img:cv.toDataURL('image/jpeg',.5)});
   say(won?words[r].toUpperCase()+'! 🎉':'Missed: '+words[r],won);
-  setTimeout(()=>{r++;if(r<7)round();else{try{localStorage.setItem('doodle-gh',JSON.stringify({day,results}))}catch(e){}end()}},1600);
+  setTimeout(()=>{r++;if(r<7)round();else{try{localStorage.setItem('doodle-gh2',JSON.stringify({day,results}))}catch(e){}end()}},1600);
 }
 function end(){
   $('home').hidden=$('play').hidden=true;$('end').hidden=false;
@@ -100,11 +103,11 @@ function end(){
 $('start').onclick=async()=>{
   $('start').disabled=true;$('info').textContent='Loading AI…';
   try{
-    if(!ai){const c=await ml5.imageClassifier('DoodleNet');if(c.ready)await c.ready;wipe();await c.classify(cv);ai=c}
+    if(!ai){const c=await ml5.imageClassifier('DoodleNet');wipe();await c.classify(cv);ai=c}
   }catch(e){console.log(e);$('info').textContent='Could not load the AI. Please reload.';$('start').disabled=false;return}
   $('home').hidden=true;$('play').hidden=false;round();
 };
-try{const s=JSON.parse(localStorage.getItem('doodle-gh'));if(s&&s.day===day){results=s.results;end()}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('doodle-gh2'));if(s&&s.day===day){results=s.results;end()}}catch(e){}
 </script>
 </body>
 </html>
