@@ -33,16 +33,27 @@ pre{font:20px VT323,monospace;white-space:pre-wrap}
 #shop{position:fixed;inset:0;z-index:5;background:#fdfbf3;overflow:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 24px;display:flex;flex-direction:column;gap:10px;align-items:center}
 .item{width:100%;max-width:340px;display:flex;align-items:center;justify-content:space-between;background:#fff;border:3px solid #1f2a4d;padding:6px 10px}
 [hidden]{display:none!important}
+.coin{display:inline-block;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a8,#f6c02c 55%,#b87b0c);border:2px solid #7a5208;vertical-align:-3px}
+#top{flex:none;display:flex;gap:8px;align-items:center;padding:8px 10px 0 32px}#top span{margin-right:auto}
+#top span,#top button{background:#fff;color:#1f2a4d;border:3px solid #1f2a4d;border-radius:10px;box-shadow:3px 3px 0 #1f2a4d;padding:3px 10px;font-size:21px}
+#world{width:min(100%,46dvh);image-rendering:auto}#bottom{justify-content:center}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:360px}
+.card{background:#fff;color:#1f2a4d;border:3px solid #1f2a4d;border-radius:10px;box-shadow:3px 3px 0 #1f2a4d;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.card canvas{width:84%}.card button{font-size:17px;padding:0 8px}.card button.on{background:#35a98c;color:#fff}
+#shop{background:inherit}
+body.grid-paper,body.grid-paper #shop{background:repeating-linear-gradient(90deg,transparent 0 23px,#bcd3ee 23px 24px),repeating-linear-gradient(#fdfbf3 0 23px,#bcd3ee 23px 24px)}
+body.chalk,body.chalk #shop{background:#24483c;color:#f4f4ea}
+body.chalk h1,body.chalk .hit{color:#ffe08a}
 </style>
 </head>
 <body>
+<div id="top"><span id="pts"></span><button id="mute">🔊</button><button id="openShop">🛒 Shop</button></div>
 <section id="home"><h1>DOODLE<br>RUSH</h1><p>7 words, 15 seconds each.<br>Every hit earns 1 coin<br>and gets painted into your world!</p><button id="start">Start drawing ▶</button><p id="info"></p></section>
-<section id="play" hidden><div id="hud"><span id="rno"></span><span id="dots"></span><span id="pts"></span></div><div id="word"></div><div id="track"><div id="bar"></div></div><div id="area"><canvas id="draw" width="400" height="400"></canvas></div><div id="guess"></div><button id="clear">✎ Clear</button></section>
+<section id="play" hidden><div id="hud"><span id="rno"></span><span id="dots"></span></div><div id="word"></div><div id="track"><div id="bar"></div></div><div id="area"><canvas id="draw" width="400" height="400"></canvas></div><div id="guess"></div><button id="clear">✎ Clear</button></section>
 <section id="end" hidden><h2 id="score"></h2><pre id="out"></pre><button id="copy">Copy result</button><p id="next"></p><button id="reset">↺ Reset day (test)</button></section>
-<canvas id="world" width="400" height="150"></canvas>
-<div id="bottom"><button id="openShop">🛒 Shop</button><span>Ad</span><button id="mute">🔊</button></div>
-<div id="shop" hidden><h2>SHOP</h2><p id="wallet"></p><div id="items" style="display:contents"></div>
-<p>Coin packs: coming soon</p><div class="item"><span>🪙 20 coins</span><button disabled>Soon</button></div><div class="item"><span>🪙 100 coins</span><button disabled>Soon</button></div><button id="closeShop">Close</button></div>
+<canvas id="world" width="400" height="170"></canvas>
+<div id="bottom">Ad</div>
+<div id="shop" hidden><h2>SHOP</h2><p id="wallet"></p><div id="items" style="display:contents"></div><p>Coin packs: coming soon</p><button id="closeShop">✕ Close</button></div>
 <script>
 // Ein Topf pro Runde, von leicht nach schwer. Alle aus den Quick-Draw-Kategorien.
 const POOLS=['sun,apple,star,moon,cloud,leaf,hat,cup,key,book,door',
@@ -72,26 +83,58 @@ const sfx={
 };
 let bank={coins:0,owned:[],hat:null};
 try{bank=JSON.parse(localStorage.getItem('dr-wallet'))||bank}catch(e){}
+bank.pen=bank.pen||'classic';bank.paper=bank.paper||'lined';
 const saveBank=()=>{try{localStorage.setItem('dr-wallet',JSON.stringify(bank))}catch(e){}};
-const HATS={xmas:'Christmas hat',cowboy:'Cowboy hat',pirate:'Pirate hat'};
-function hat(g,id,a,y){
-  const q=(c,i,j,k,l)=>{g.fillStyle=c;g.fillRect(a+i,y+j,k,l)};
-  if(id==='xmas'){q('#c8323c',6,-6,14,10);q('#c8323c',10,-10,10,4);q('#fff',19,-9,6,6);q('#fff',2,3,22,5)}
-  if(id==='cowboy'){q('#8a5a32',6,-8,14,11);q('#4d2f1a',6,0,14,3);q('#8a5a32',-3,3,32,4)}
-  if(id==='pirate'){q('#151515',5,-7,16,10);q('#151515',0,1,26,6);q('#fff',11,-4,5,5);q('#f5b95c',0,6,26,1)}
+const PRICE=0; // zum Testen alles gratis
+const SHOP=[['Hats','hat',{xmas:'Santa',cowboy:'Cowboy',pirate:'Pirate'}],
+['Pencils','pen',{classic:'Classic',red:'Red',rainbow:'Rainbow'}],
+['Paper','paper',{lined:'Lined','grid-paper':'Grid',chalk:'Chalk'}]];
+const PEN={classic:'#ffcf3f',red:'#e8505b',rainbow:'#7c4dff'};
+const K='#1f1a33';
+const box=(g,c,a,b,w2,h)=>{g.fillStyle=K;g.fillRect(a-1,b-1,w2+2,h+2);g.fillStyle=c;g.fillRect(a,b,w2,h)};
+const dot=(g,c,a,b,w2,h)=>{g.fillStyle=c;g.fillRect(a,b,w2,h)};
+function hat(g,t,a,b){
+  const q=(c,i,j,w2,h)=>box(g,c,a+i,b+j,w2,h),f=(c,i,j,w2,h)=>dot(g,c,a+i,b+j,w2,h);
+  if(t==='xmas'){q('#d63a45',4,7,22,9);q('#d63a45',10,3,17,5);q('#d63a45',24,6,6,9);f('#ff6b73',7,8,6,3);q('#fff',26,14,7,7);q('#fff',1,15,28,6)}
+  if(t==='cowboy'){q('#a66a34',7,4,18,13);f('#c98a4b',9,5,5,5);f('#4d2f1a',7,13,18,3);f('#f5d27a',14,13,4,3);q('#a66a34',-1,17,34,4);q('#a66a34',-2,14,4,4);q('#a66a34',30,14,4,4)}
+  if(t==='pirate'){q('#26233a',6,4,20,13);q('#26233a',0,12,32,7);f('#f5b95c',0,18,32,2);f('#fff',12,7,8,6);f('#fff',14,13,4,3);f(K,13,9,2,2);f(K,17,9,2,2);q('#d63a45',27,0,4,11)}
 }
+function hero(g,a,b,t){
+  const q=(c,i,j,w2,h)=>box(g,c,a+i,b+j,w2,h),f=(c,i,j,w2,h)=>dot(g,c,a+i,b+j,w2,h);
+  q('#6b3f26',3,8,26,16);q('#f4d0a0',6,12,20,16);f(K,10,17,3,5);f(K,20,17,3,5);f('#ee758f',7,22,3,2);f('#ee758f',23,22,3,2);f(K,14,24,5,2);
+  q('#4a63d0',7,30,18,15);q('#e8707a',7,29,18,4);q('#2d3568',8,46,6,9);q('#2d3568',18,46,6,9);q('#8a5a32',6,54,9,3);q('#8a5a32',17,54,9,3);q('#4a63d0',1,32,6,10);q('#4a63d0',25,32,6,10);
+  if(t)hat(g,t,a,b-7);else q('#e8707a',4,5,24,7);
+}
+// Bleistift mit fester Länge: Spitze bei (x,y), Ende schräg rechts unten
+function pencil(g,tx,ty){
+  const l=(c,n,u,v)=>{g.strokeStyle=c;g.lineWidth=n;g.beginPath();g.moveTo(tx+u*.64,ty+u*.77);g.lineTo(tx+v*.64,ty+v*.77);g.stroke()};
+  g.lineCap='butt';l(K,10,7,44);l('#f4d0a0',7,5,12);l(K,3,0,5);l(PEN[bank.pen],8,12,37);l('#ee758f',8,37,43);
+}
+const applyPaper=()=>document.body.className=bank.paper;
+applyPaper();
+function preview(g,kind,id){
+  if(kind==='hat'){g.fillStyle='#f4d0a0';g.fillRect(10,19,20,13);hat(g,id,4,6)}
+  else if(kind==='pen'){const old=bank.pen;bank.pen=id;pencil(g,7,0);bank.pen=old}
+  else{g.fillStyle=id==='chalk'?'#24483c':'#fdfbf3';g.fillRect(4,2,32,30);g.fillStyle='#8fb0dd';for(let i=8;i<30;i+=6){if(id!=='chalk')g.fillRect(4,i,32,1);if(id==='grid-paper')g.fillRect(i+2,2,1,30)}}
+}
+const coin='<i class="coin"></i> ';
+const wallet=()=>$('pts').innerHTML=coin+bank.coins;
 function shop(){
-  $('wallet').textContent='Your coins: 🪙 '+bank.coins;
+  $('wallet').innerHTML='Your coins: '+coin+bank.coins;
   $('items').textContent='';
-  for(const[id,name]of Object.entries(HATS)){
-    const row=document.createElement('div'),c=document.createElement('canvas'),label=document.createElement('span'),btn=document.createElement('button');
-    row.className='item';c.width=38;c.height=34;label.textContent=name;
-    const g=c.getContext('2d');g.fillStyle='#f4d0a0';g.fillRect(11,18,16,13);hat(g,id,6,12);
-    const own=bank.owned.includes(id);
-    btn.textContent=!own?'Buy 🪙3':bank.hat===id?'Take off':'Wear';
-    btn.disabled=!own&&bank.coins<3;
-    btn.onclick=()=>{if(!own){bank.coins-=3;bank.owned.push(id);tone(880,.15)}else bank.hat=bank.hat===id?null:id;saveBank();shop();scene()};
-    row.append(c,label,btn);$('items').append(row);
+  for(const[title,kind,list]of SHOP){
+    const h=document.createElement('h3'),grid=document.createElement('div');h.textContent=title;grid.className='grid';
+    for(const[id,name]of Object.entries(list)){
+      const card=document.createElement('div'),c=document.createElement('canvas'),label=document.createElement('span'),btn=document.createElement('button');
+      card.className='card';c.width=40;c.height=34;label.textContent=name;preview(c.getContext('2d'),kind,id);
+      const own=id==='classic'||id==='lined'||bank.owned.includes(id),on=bank[kind]===id;
+      if(on)btn.className='on';
+      if(own)btn.textContent=on?'Using':'Use';else btn.innerHTML=coin+PRICE;
+      btn.disabled=!own&&bank.coins<PRICE;
+      btn.onclick=()=>{if(!own){bank.coins-=PRICE;bank.owned.push(id);tone(880,.15)}bank[kind]=on&&kind==='hat'?null:id;saveBank();applyPaper();wallet();shop();scene()};
+      card.append(c,label,btn);grid.append(card);
+    }
+    $('items').append(h,grid);
   }
 }
 $('openShop').onclick=()=>{if(!live){shop();$('shop').hidden=false}};
@@ -144,29 +187,30 @@ function render(list,width){
   trace(g,list,14,14,252,1);return o;
 }
 // Die Welt: jeder Treffer hat seinen Platz, ohne weißen Hintergrund
-const slot=i=>[6+i*56,i%2?56:18];
-function person(a){
-  const q=(c,i,j,k,l)=>{w.fillStyle=c;w.fillRect(a+i,104+j,k,l)};
-  q('#e8707a',2,0,22,7);q('#f4d0a0',5,7,16,13);q('#1f2a4d',8,11,3,4);q('#1f2a4d',15,11,3,4);
-  q('#3346a8',5,20,16,13);q('#1f2a4d',6,33,5,9);q('#1f2a4d',15,33,5,9);q('#f5b95c',22,22,6,6);
-  if(bank.hat)hat(w,bank.hat,a,104);
-}
+const slot=i=>[6+i*56,i%2?74:30],S=1.45,GROUND=168;
 function scene(now,f){
-  w.clearRect(0,0,400,150);
-  w.fillStyle='#cfe8c4';w.fillRect(0,128,400,22);
-  for(let i=4;i<400;i+=23){w.fillStyle='#5f9e5a';w.fillRect(i,126,3,5)}
+  w.clearRect(0,0,400,170);
+  w.fillStyle='#9fd18f';w.fillRect(0,158,400,12);
   let tip=null;
   results.forEach((v,i)=>{
-    if(!v.s)return;const[a,b]=slot(i);w.strokeStyle='#111';w.lineWidth=2.5;
-    const t=trace(w,v.s,a,b,52,i===now?f:1);if(i===now)tip=t;
+    if(!v.s)return;const[a,b]=slot(i);
+    w.lineWidth=2.8;w.strokeStyle=v.p==='red'?'#e8505b':bank.paper==='chalk'?'#fff':'#111';
+    let t;
+    if(v.p==='rainbow'){const part=i===now?f:1;let rest=Math.ceil(v.s.reduce((n,l)=>n+l.length,0)*part);
+      v.s.forEach((l,k)=>{if(rest<=0)return;w.strokeStyle=`hsl(${k*67} 85% 52%)`;t=trace(w,[l.slice(0,rest)],a,b,52,1)||t;rest-=l.length})}
+    else t=trace(w,v.s,a,b,52,i===now?f:1);
+    if(i===now)tip=t;
   });
-  person(px);
-  if(tip){w.strokeStyle='#8a5a32';w.lineWidth=3;w.beginPath();w.moveTo(px+25,128);w.lineTo(...tip);w.stroke()}
+  // Beim Zeichnen folgt die Figur dem festen Bleistift, sonst steht sie am Boden
+  const hx=4*S,hy=40*S;
+  const fx=tip?tip[0]+28-hx:px,fy=tip?Math.min(tip[1]+33-hy,GROUND-58*S):GROUND-58*S;
+  w.save();w.translate(fx,fy);w.scale(S,S);hero(w,0,0,bank.hat);w.restore();
+  if(tip){pencil(w,tip[0],tip[1]);box(w,'#f4d0a0',tip[0]+25,tip[1]+30,7,7)}
+  else{pencil(w,fx-22,fy+hy-32);box(w,'#f4d0a0',fx+1,fy+hy-3,7,7)}
 }
 // Die Figur läuft hin und zeichnet Strich für Strich nach
 function paint(i){
-  const to=Math.min(slot(i)[0]+36,370),from=px,t0=performance.now();let snd=0;
-  
+  const to=Math.min(slot(i)[0]+52,345),from=px,t0=performance.now();let snd=0;
   return new Promise(ok=>{(function step(t){
     const k=Math.max(0,Math.min(1,(t-t0)/250)),f=Math.max(0,Math.min(1,(t-t0-250)/1600));
     px=from+(to-from)*k;scene(i,f);
@@ -175,7 +219,7 @@ function paint(i){
   })(t0)});
 }
 function hud(){
-  $('rno').textContent='Round '+(r+1)+'/7';$('pts').textContent='🪙 '+bank.coins;
+  $('rno').textContent='Round '+(r+1)+'/7';wallet();
   $('dots').textContent='';
   for(let i=0;i<7;i++){const d=document.createElement('i'),v=results[i];if(v)d.style.background=v.ok?'#35a98c':'#e8707a';$('dots').append(d)}
 }
@@ -187,8 +231,8 @@ function look(){
       for(const v of await ai.classify(render(list,width),10))best[v.label]=(best[v.label]||0)+v.confidence/2;
     if(round!==r||won)return;
     const res=Object.entries(best).sort((a,b)=>b[1]-a[1]);
-    // Ein Wort zählt, wenn es unter den Top 3 ist
-    const hit=count>=10&&res.slice(0,3).some(v=>match(v[0],clean(words[r])));
+    // Platz 1 zählt immer, Platz 2 und 3 nur bei etwas Sicherheit
+    const hit=count>=14&&res.slice(0,3).some((v,i)=>match(v[0],clean(words[r]))&&(i===0||v[1]>=.08));
     if(hit){won=true;finish();return}
     const g=res[0][1]<.08?'hmm':res[0][0].replace(/_/g,' ');
     if(live&&g!==shown&&!match(g,clean(words[r]))){shown=g;say(g+'?');sfx.guess()}
@@ -209,15 +253,15 @@ async function finish(){
   if(!live)return;live=false;last=null;clearInterval(timer);
     if(!won){say('Time!');if(busy)await busy;if(!won&&ink>sent){look();await busy}}
   const v={ok:won};if(won){bank.coins++;saveBank()}
-  if(won)v.s=norm();
+  if(won){v.s=norm();v.p=bank.pen}
   results.push(v);hud();
-  say(won?words[r].toUpperCase()+'! +1 🪙':'Missed: '+words[r],won);
+  say(won?words[r].toUpperCase()+'! +1 coin':'Missed: '+words[r],won);
   if(won){sfx.hit();await paint(r)}else sfx.miss();
   setTimeout(()=>{r++;if(r<7)round();else{sfx.end();try{localStorage.setItem('doodle-nb4',JSON.stringify({day,results}))}catch(e){}end()}},1400);
 }
 function end(){
   $('home').hidden=$('play').hidden=true;$('end').hidden=false;
-  px=370;scene();
+  px=345;scene();wallet();
   const hits=results.filter(v=>v.ok).length,text=`Doodle Rush #${day+1} ${hits}/7\n${results.map(v=>v.ok?'🟩':'🟥').join('')}`;
   $('score').textContent=hits+'/7 · +'+hits+' coins';$('out').textContent=text;
   const wait=new Date(new Date().setHours(24,0,0,0))-new Date();
@@ -235,7 +279,7 @@ $('start').onclick=async()=>{
   catch(e){console.log(e);$('info').textContent='Could not load the AI. Please reload.';$('start').disabled=false;return}
   $('home').hidden=true;$('play').hidden=false;round();
 };
-scene();
+scene();wallet();
 (async()=>{try{const s=JSON.parse(localStorage.getItem('doodle-nb4'));if(s&&s.day===day){results=s.results;end()}}catch(e){}})();
 </script>
 </body>
