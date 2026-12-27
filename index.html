@@ -7,52 +7,52 @@
 <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/ml5@0.12.2/dist/ml5.min.js"></script>
 <style>
-*{box-sizing:border-box}
-:root{color-scheme:light}
-html{background:#fdfbf3}
-body{margin:0 auto;max-width:440px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 54px 42px;font:20px/1.15 VT323,monospace;color:#1f2a4d;text-align:center;
-background:linear-gradient(90deg,transparent 31px,#e8707a 31px,#e8707a 33px,transparent 33px),repeating-linear-gradient(#fdfbf3 0 27px,#bcd3ee 27px 28px);min-height:100vh}
-h1{font-size:68px;line-height:.85;margin:30px 0 12px;color:#3346a8;text-shadow:4px 4px 0 #f5b95c}
-button{font:26px VT323,monospace;background:#f5b95c;color:#1f2a4d;border:3px solid #1f2a4d;border-bottom-width:7px;padding:6px 20px;margin:8px}
-#hud{display:flex;justify-content:space-between;align-items:center}
-.box{background:#fff;border:3px solid #1f2a4d;padding:3px 8px}
-#dots{display:flex;gap:3px}#dots i{width:12px;height:15px;border:2px solid #1f2a4d;background:#fff}
-#word{font-size:34px;margin:8px 0}
-#track{height:14px;border:3px solid #1f2a4d;background:#fff}#bar{height:100%;background:#35a98c}
-#draw{width:100%;aspect-ratio:1;max-height:42vh;max-width:42vh;background:#fff;border:4px solid #1f2a4d;box-shadow:6px 6px 0 #1f2a4d33;touch-action:none;margin-top:10px}
-#world{width:100%;display:block;margin-top:8px;border-bottom:4px solid #1f2a4d}
-#guess{height:46px;font-size:40px;font-style:italic;white-space:nowrap;overflow:hidden}
-.pop{display:inline-block;animation:pop .35s cubic-bezier(.3,1.8,.5,1)}.hit{color:#14835f;font-size:46px}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#fdfbf3;color-scheme:light}
+body{max-width:440px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;font:19px/1.1 VT323,monospace;color:#1f2a4d;text-align:center;
+padding-top:env(safe-area-inset-top,0px);background:linear-gradient(90deg,transparent 22px,#e8707a 22px,#e8707a 24px,transparent 24px),repeating-linear-gradient(#fdfbf3 0 27px,#bcd3ee 27px 28px)}
+section{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:8px 10px 0 32px;gap:6px}
+#home,#end{justify-content:center;gap:12px}
+h1{font-size:min(68px,9dvh);line-height:.85;color:#3346a8;text-shadow:3px 3px 0 #f5b95c}
+h2{font-size:34px}
+button{font:22px VT323,monospace;background:#f5b95c;color:#1f2a4d;border:3px solid #1f2a4d;border-bottom-width:6px;padding:4px 16px}
+button:disabled{opacity:.45}
+#hud{width:100%;display:flex;justify-content:space-between;align-items:center;font-size:22px}
+#dots{display:flex;gap:4px}#dots i{width:12px;height:15px;border:2px solid #1f2a4d;background:#fff}
+#word{font-size:30px}#track{width:100%;height:9px;background:#d5dbea}#bar{height:100%;background:#35a98c}
+#area{flex:1;min-height:0;width:100%;container-type:size;display:grid;place-items:center}
+#draw{width:min(100cqw,100cqh);height:min(100cqw,100cqh);background:#fff;border:3px solid #1f2a4d;touch-action:none}
+#guess{height:34px;font-size:30px;font-style:italic;white-space:nowrap}
+#clear{font-size:18px;padding:0 14px;margin-bottom:2px}
+.pop{display:inline-block;animation:pop .35s cubic-bezier(.3,1.8,.5,1)}.hit{color:#14835f;font-size:34px}
 @keyframes pop{from{transform:scale(.3);opacity:0}}
-pre{font:24px VT323,monospace;white-space:pre-wrap}
-#ad{position:fixed;left:0;right:0;bottom:0;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));background:#222;color:#999}
+pre{font:20px VT323,monospace;white-space:pre-wrap}
+#world{flex:none;display:block;width:min(100%,44dvh);margin:4px auto 0;border-bottom:3px solid #1f2a4d}
+#bottom{flex:none;display:flex;gap:8px;align-items:center;justify-content:space-between;background:#222;color:#999;padding:5px 10px calc(5px + env(safe-area-inset-bottom,0px))}
+#bottom button{font-size:17px;padding:0 8px;border-width:2px}
+#shop{position:fixed;inset:0;z-index:5;background:#fdfbf3;overflow:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 24px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.item{width:100%;max-width:340px;display:flex;align-items:center;justify-content:space-between;background:#fff;border:3px solid #1f2a4d;padding:6px 10px}
 [hidden]{display:none!important}
-body{padding-top:calc(env(safe-area-inset-top,0px) + 22px)}
-#hud{display:block}#hud .box{border:0;background:none;font-size:24px}#rno{float:left}#pts{float:right}
-#dots{display:flex;justify-content:center;gap:10px;clear:both;padding-top:20px}#dots i{width:16px;height:16px}
-#word{font-size:38px;margin:26px 0 14px}#track{height:10px;border:0;background:#d5dbea}
-#draw{max-height:36vh;max-width:36vh;border-width:3px;box-shadow:none;margin-top:22px}#guess{margin-top:12px}#world{margin-top:14px}
-#clear{background:none;border:0;text-decoration:underline;font-size:22px}
-#mute{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 50px);font-size:22px;padding:4px 8px;margin:0;border-width:2px;z-index:2}
 </style>
 </head>
 <body>
-<section id="home"><h1>DOODLE<br>RUSH</h1><p>DAILY DRAW-OFF<br>7 words, 15 seconds each.<br>Every hit gets painted into your world!</p><button id="start">Start drawing ▶</button><p id="info"></p></section>
-<section id="play" hidden><div id="hud"><span class="box" id="rno"></span><span id="dots"></span><span class="box" id="pts"></span></div><div id="word"></div><div id="track"><div id="bar"></div></div><canvas id="draw" width="400" height="400"></canvas><div id="guess"></div><button id="clear">✎ Clear</button></section>
-<section id="end" hidden><h2 id="score"></h2></section>
-<canvas id="world" width="400" height="150" hidden></canvas>
-<section id="after" hidden><pre id="out"></pre><button id="copy">Copy result</button><p id="next"></p><button id="reset">↺ Reset day (test)</button></section>
-<button id="mute">🔊</button>
-<div id="ad">Ad</div>
+<section id="home"><h1>DOODLE<br>RUSH</h1><p>7 words, 15 seconds each.<br>Every hit earns 1 coin<br>and gets painted into your world!</p><button id="start">Start drawing ▶</button><p id="info"></p></section>
+<section id="play" hidden><div id="hud"><span id="rno"></span><span id="dots"></span><span id="pts"></span></div><div id="word"></div><div id="track"><div id="bar"></div></div><div id="area"><canvas id="draw" width="400" height="400"></canvas></div><div id="guess"></div><button id="clear">✎ Clear</button></section>
+<section id="end" hidden><h2 id="score"></h2><pre id="out"></pre><button id="copy">Copy result</button><p id="next"></p><button id="reset">↺ Reset day (test)</button></section>
+<canvas id="world" width="400" height="150"></canvas>
+<div id="bottom"><button id="openShop">🛒 Shop</button><span>Ad</span><button id="mute">🔊</button></div>
+<div id="shop" hidden><h2>SHOP</h2><p id="wallet"></p><div id="items" style="display:contents"></div>
+<p>Coin packs: coming soon</p><div class="item"><span>🪙 20 coins</span><button disabled>Soon</button></div><div class="item"><span>🪙 100 coins</span><button disabled>Soon</button></div><button id="closeShop">Close</button></div>
 <script>
 // Ein Topf pro Runde, von leicht nach schwer. Alle aus den Quick-Draw-Kategorien.
 const POOLS=['sun,apple,star,moon,cloud,leaf,hat,cup,key,book,door',
 'fish,cat,tree,house,shoe,chair,clock,ladder,pencil,banana,pizza,cactus,snowman',
 'umbrella,scissors,snail,guitar,camera,butterfly,crab,anchor,sailboat,rainbow,mushroom,hammer,lollipop,balloon,candle,envelope,glasses',
 'bicycle,giraffe,castle,windmill,spider,elephant,campfire,airplane,rabbit,bridge,carrot,toothbrush,sword,wheel,tent,crown,drums,bed',
-'octopus,parachute,submarine,skateboard,penguin,owl,pineapple,backpack,bulldozer,hourglass,wine glass,teapot,snake,swan,whale,frog,pig,lion,bee,shark,ant,hedgehog,duck',
-'lighthouse,flamingo,kangaroo,saxophone,microwave,stethoscope,scorpion,harp,violin,trombone,lobster,raccoon,squirrel,camel,crocodile,rhinoceros,panda,parrot,sea turtle,zebra,monkey,tiger,horse,cow,sheep,dog,mouse,bear,piano',
-'helicopter,mermaid,dragon,roller coaster,firetruck,angel,yoga,ambulance,fireplace,hot air balloon,cruise ship,church,hospital,skyscraper,dolphin,police car,school bus,pickup truck,aircraft carrier,garden,jail,barn,tractor,train,canoe,motorbike,truck,van,car,bus'].map(p=>p.split(','));
+'octopus,parachute,skateboard,penguin,pineapple,hourglass,snake,whale,pig,bee,shark',
+'lighthouse,saxophone,scorpion,crocodile,camel,flamingo,panda,cow,piano,kangaroo',
+'helicopter,mermaid,dragon,hot air balloon,cruise ship,angel,windmill'
+].map(p=>p.split(','));
 const $=id=>document.getElementById(id),n=new Date();
 let ac=null,muted=false;
 function tone(f,dur=.1,delay=0,type='square',vol=.06){
@@ -70,6 +70,41 @@ const sfx={
   paint:()=>{for(let i=0;i<7;i++)tone(300+Math.random()*300,.06,.6+i*.12,'triangle',.08)},
   end:()=>[392,523,659,784,659,1047].forEach((f,i)=>tone(f,.18,i*.12))
 };
+let bank={coins:0,owned:[],hat:null};
+try{bank=JSON.parse(localStorage.getItem('dr-wallet'))||bank}catch(e){}
+const saveBank=()=>{try{localStorage.setItem('dr-wallet',JSON.stringify(bank))}catch(e){}};
+const HATS={xmas:'Christmas hat',cowboy:'Cowboy hat',pirate:'Pirate hat'};
+function hat(g,id,a,y){
+  const q=(c,i,j,k,l)=>{g.fillStyle=c;g.fillRect(a+i,y+j,k,l)};
+  if(id==='xmas'){q('#c8323c',6,-6,14,10);q('#c8323c',10,-10,10,4);q('#fff',19,-9,6,6);q('#fff',2,3,22,5)}
+  if(id==='cowboy'){q('#8a5a32',6,-8,14,11);q('#4d2f1a',6,0,14,3);q('#8a5a32',-3,3,32,4)}
+  if(id==='pirate'){q('#151515',5,-7,16,10);q('#151515',0,1,26,6);q('#fff',11,-4,5,5);q('#f5b95c',0,6,26,1)}
+}
+function shop(){
+  $('wallet').textContent='Your coins: 🪙 '+bank.coins;
+  $('items').textContent='';
+  for(const[id,name]of Object.entries(HATS)){
+    const row=document.createElement('div'),c=document.createElement('canvas'),label=document.createElement('span'),btn=document.createElement('button');
+    row.className='item';c.width=38;c.height=34;label.textContent=name;
+    const g=c.getContext('2d');g.fillStyle='#f4d0a0';g.fillRect(11,18,16,13);hat(g,id,6,12);
+    const own=bank.owned.includes(id);
+    btn.textContent=!own?'Buy 🪙3':bank.hat===id?'Take off':'Wear';
+    btn.disabled=!own&&bank.coins<3;
+    btn.onclick=()=>{if(!own){bank.coins-=3;bank.owned.push(id);tone(880,.15)}else bank.hat=bank.hat===id?null:id;saveBank();shop();scene()};
+    row.append(c,label,btn);$('items').append(row);
+  }
+}
+$('openShop').onclick=()=>{if(!live){shop();$('shop').hidden=false}};
+$('closeShop').onclick=()=>$('shop').hidden=true;
+let noise;
+function scratch(){
+  if(!ac||muted)return;
+  if(!noise){noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(Math.random()<.25?1:.3)}
+  const src=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime,len=.08+Math.random()*.06;
+  src.buffer=noise;f.type='bandpass';f.Q.value=.9;f.frequency.setValueAtTime(2200+Math.random()*1500,t);f.frequency.linearRampToValueAtTime(3500+Math.random()*1500,t+len);
+  g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.35,t+.02);g.gain.linearRampToValueAtTime(.001,t+len);
+  src.connect(f);f.connect(g);g.connect(ac.destination);src.start(t,Math.random()*.7,len);
+}
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
 const day=Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(2026,11,27))/864e5);
 const words=POOLS.map(p=>p[((day%p.length)+p.length)%p.length]);
@@ -114,6 +149,7 @@ function person(a){
   const q=(c,i,j,k,l)=>{w.fillStyle=c;w.fillRect(a+i,104+j,k,l)};
   q('#e8707a',2,0,22,7);q('#f4d0a0',5,7,16,13);q('#1f2a4d',8,11,3,4);q('#1f2a4d',15,11,3,4);
   q('#3346a8',5,20,16,13);q('#1f2a4d',6,33,5,9);q('#1f2a4d',15,33,5,9);q('#f5b95c',22,22,6,6);
+  if(bank.hat)hat(w,bank.hat,a,104);
 }
 function scene(now,f){
   w.clearRect(0,0,400,150);
@@ -130,17 +166,16 @@ function scene(now,f){
 // Die Figur läuft hin und zeichnet Strich für Strich nach
 function paint(i){
   const to=Math.min(slot(i)[0]+36,370),from=px,t0=performance.now();let snd=0;
-  wc.scrollIntoView({block:'nearest',behavior:'smooth'});
+  
   return new Promise(ok=>{(function step(t){
     const k=Math.max(0,Math.min(1,(t-t0)/250)),f=Math.max(0,Math.min(1,(t-t0-250)/1600));
     px=from+(to-from)*k;scene(i,f);
-    if(f>0&&f<1&&t-snd>70){snd=t;tone(250+Math.random()*350,.07,0,'triangle',.1)}
+    if(f>0&&f<1&&t-snd>130){snd=t;scratch()}
     if(f<1)requestAnimationFrame(step);else{scene();ok()}
   })(t0)});
 }
-const total=()=>results.reduce((a,v)=>a+v.pts,0);
 function hud(){
-  $('rno').textContent='World '+(r+1)+'/7';$('pts').textContent=total()+' pts';
+  $('rno').textContent='Round '+(r+1)+'/7';$('pts').textContent='🪙 '+bank.coins;
   $('dots').textContent='';
   for(let i=0;i<7;i++){const d=document.createElement('i'),v=results[i];if(v)d.style.background=v.ok?'#35a98c':'#e8707a';$('dots').append(d)}
 }
@@ -148,19 +183,19 @@ function look(){
   const round=r,count=ink;sent=ink;
   busy=(async()=>{
     const list=norm(),best={};
-    for(const width of [11,18])
-      for(const v of await ai.classify(render(list,width),10))best[v.label]=Math.max(best[v.label]||0,v.confidence);
+    for(const width of [13,18])
+      for(const v of await ai.classify(render(list,width),10))best[v.label]=(best[v.label]||0)+v.confidence/2;
     if(round!==r||won)return;
     const res=Object.entries(best).sort((a,b)=>b[1]-a[1]);
-    // Leichte Runden (1-3): Top 3, danach Top 2
-    const hit=count>=10&&res.slice(0,r<3?3:2).some(v=>match(v[0],clean(words[r])));
+    // Ein Wort zählt, wenn es unter den Top 3 ist
+    const hit=count>=10&&res.slice(0,3).some(v=>match(v[0],clean(words[r])));
     if(hit){won=true;finish();return}
-    const g=res[0][0].replace(/_/g,' ');
+    const g=res[0][1]<.08?'hmm':res[0][0].replace(/_/g,' ');
     if(live&&g!==shown&&!match(g,clean(words[r]))){shown=g;say(g+'?');sfx.guess()}
   })().catch(e=>console.log(e)).finally(()=>busy=null);
 }
 function round(){
-  wipe();ink=sent=0;strokes=[];won=false;window.scrollTo({top:0});live=true;left=15000;shown='';hud();scene();
+  wipe();ink=sent=0;strokes=[];won=false;live=true;left=15000;shown='';hud();scene();
   $('word').textContent='Draw: '+words[r].toUpperCase();$('guess').textContent='';$('bar').style.width='100%';sfx.start();
   let prev=Date.now(),since=0,sec=4;
   timer=setInterval(()=>{
@@ -172,26 +207,25 @@ function round(){
 }
 async function finish(){
   if(!live)return;live=false;last=null;clearInterval(timer);
-  const time=Math.max(0,left);
-  if(!won){say('Time!');if(busy)await busy;if(!won&&ink>sent){look();await busy}}
-  const v={ok:won,pts:won?40+Math.round(time/250):0};
+    if(!won){say('Time!');if(busy)await busy;if(!won&&ink>sent){look();await busy}}
+  const v={ok:won};if(won){bank.coins++;saveBank()}
   if(won)v.s=norm();
   results.push(v);hud();
-  say(won?words[r].toUpperCase()+'! +'+v.pts:'Missed: '+words[r],won);
+  say(won?words[r].toUpperCase()+'! +1 🪙':'Missed: '+words[r],won);
   if(won){sfx.hit();await paint(r)}else sfx.miss();
-  setTimeout(()=>{r++;if(r<7)round();else{sfx.end();try{localStorage.setItem('doodle-nb3',JSON.stringify({day,results}))}catch(e){}end()}},1400);
+  setTimeout(()=>{r++;if(r<7)round();else{sfx.end();try{localStorage.setItem('doodle-nb4',JSON.stringify({day,results}))}catch(e){}end()}},1400);
 }
 function end(){
-  $('home').hidden=$('play').hidden=true;$('end').hidden=$('after').hidden=wc.hidden=false;
+  $('home').hidden=$('play').hidden=true;$('end').hidden=false;
   px=370;scene();
-  const hits=results.filter(v=>v.ok).length,text=`Doodle Rush #${day+1} ${total()}/700\n${results.map(v=>v.ok?'🟩':'🟥').join('')}`;
-  $('score').textContent=total()+'/700 · your world has '+hits+' doodles';$('out').textContent=text;
+  const hits=results.filter(v=>v.ok).length,text=`Doodle Rush #${day+1} ${hits}/7\n${results.map(v=>v.ok?'🟩':'🟥').join('')}`;
+  $('score').textContent=hits+'/7 · +'+hits+' coins';$('out').textContent=text;
   const wait=new Date(new Date().setHours(24,0,0,0))-new Date();
   $('next').textContent='New words in '+Math.floor(wait/36e5)+'h '+Math.floor(wait%36e5/6e4)+'m';
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied ✓'}catch(e){$('copy').textContent='Press and hold the text to copy'}};
 }
 $('reset').onclick=()=>{
-  try{localStorage.removeItem('doodle-nb3')}catch(e){}
+  try{localStorage.removeItem('doodle-nb4')}catch(e){}
   location.reload();
 };
 $('start').onclick=async()=>{
@@ -199,9 +233,10 @@ $('start').onclick=async()=>{
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   try{if(!ai){const c=await ml5.imageClassifier('DoodleNet');wipe();await c.classify(cv);ai=c}}
   catch(e){console.log(e);$('info').textContent='Could not load the AI. Please reload.';$('start').disabled=false;return}
-  $('home').hidden=true;$('play').hidden=wc.hidden=false;round();
+  $('home').hidden=true;$('play').hidden=false;round();
 };
-(async()=>{try{const s=JSON.parse(localStorage.getItem('doodle-nb3'));if(s&&s.day===day){results=s.results;end()}}catch(e){}})();
+scene();
+(async()=>{try{const s=JSON.parse(localStorage.getItem('doodle-nb4'));if(s&&s.day===day){results=s.results;end()}}catch(e){}})();
 </script>
 </body>
 </html>
