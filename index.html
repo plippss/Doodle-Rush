@@ -31,7 +31,7 @@ body{padding-top:calc(env(safe-area-inset-top,0px) + 22px)}
 #hud{display:block}#hud .box{border:0;background:none;font-size:24px}#rno{float:left}#pts{float:right}
 #dots{display:flex;justify-content:center;gap:10px;clear:both;padding-top:20px}#dots i{width:16px;height:16px}
 #word{font-size:38px;margin:26px 0 14px}#track{height:10px;border:0;background:#d5dbea}
-#draw{border-width:3px;box-shadow:none;margin-top:22px}#guess{margin-top:12px}#world{margin-top:14px}
+#draw{max-height:36vh;max-width:36vh;border-width:3px;box-shadow:none;margin-top:22px}#guess{margin-top:12px}#world{margin-top:14px}
 #clear{background:none;border:0;text-decoration:underline;font-size:22px}
 #mute{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 50px);font-size:22px;padding:4px 8px;margin:0;border-width:2px;z-index:2}
 </style>
@@ -41,7 +41,7 @@ body{padding-top:calc(env(safe-area-inset-top,0px) + 22px)}
 <section id="play" hidden><div id="hud"><span class="box" id="rno"></span><span id="dots"></span><span class="box" id="pts"></span></div><div id="word"></div><div id="track"><div id="bar"></div></div><canvas id="draw" width="400" height="400"></canvas><div id="guess"></div><button id="clear">✎ Clear</button></section>
 <section id="end" hidden><h2 id="score"></h2></section>
 <canvas id="world" width="400" height="150" hidden></canvas>
-<section id="after" hidden><pre id="out"></pre><button id="copy">Copy result</button><p id="next"></p></section>
+<section id="after" hidden><pre id="out"></pre><button id="copy">Copy result</button><p id="next"></p><button id="reset">↺ Reset day (test)</button></section>
 <button id="mute">🔊</button>
 <div id="ad">Ad</div>
 <script>
@@ -74,48 +74,68 @@ $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
 const day=Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(2026,11,27))/864e5);
 const words=POOLS.map(p=>p[((day%p.length)+p.length)%p.length]);
 const cv=$('draw'),x=cv.getContext('2d'),wc=$('world'),w=wc.getContext('2d');
-let ai=null,r=0,left=0,timer,live=false,ink=0,sent=0,busy=null,won=false,last=null,results=[],shown='',px=8;
+let ai=null,r=0,left=0,timer,live=false,ink=0,sent=0,busy=null,won=false,last=null,results=[],shown='',px=8,strokes=[];
 const wipe=()=>{x.fillStyle='#fff';x.fillRect(0,0,400,400);x.lineWidth=7;x.lineCap=x.lineJoin='round';x.strokeStyle='#111'};
 const pos=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left)*400/b.width,(e.clientY-b.top)*400/b.height]};
-cv.onpointerdown=e=>{if(!live)return;cv.setPointerCapture(e.pointerId);last=pos(e)};
-cv.onpointermove=e=>{if(!live||!last)return;const p=pos(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();last=p;ink++};
+cv.onpointerdown=e=>{if(!live)return;cv.setPointerCapture(e.pointerId);last=pos(e);strokes.push([last])};
+cv.onpointermove=e=>{if(!live||!last)return;const p=pos(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();last=p;strokes.at(-1).push(p);ink++};
 cv.onpointerup=cv.onpointercancel=()=>last=null;
-$('clear').onclick=()=>{if(live){wipe();ink=sent=0}};
+$('clear').onclick=()=>{if(live){wipe();ink=sent=0;strokes=[]}};
 const clean=s=>String(s).toLowerCase().replace(/[^a-z]/g,'');
 const match=(g,v)=>{g=clean(g);return g===v||g===v+'s'||g===v+'es'};
 const say=(t,hit)=>{const el=document.createElement('span');el.className='pop'+(hit?' hit':'');el.textContent=t;$('guess').replaceChildren(el)};
-// Ausschnitt um die Zeichnung; bold verdickt die Linien für die KI
-function crop(bold){
-  const d=x.getImageData(0,0,400,400).data;let a=400,b=400,c=0,e=0;
-  for(let y=0;y<400;y+=2)for(let i=0;i<400;i+=2)if(d[(y*400+i)*4]<128){a=Math.min(a,i);b=Math.min(b,y);c=Math.max(c,i);e=Math.max(e,y)}
-  const size=Math.max(c-a,e-b,40)*1.15,o=document.createElement('canvas'),g=o.getContext('2d');
-  o.width=o.height=280;g.fillStyle='#fff';g.fillRect(0,0,280,280);g.globalCompositeOperation='darken';
-  const m=bold?6:0;
-  for(let dx=-m;dx<=m;dx+=3)for(let dy=-m;dy<=m;dy+=3)g.drawImage(cv,(a+c-size)/2,(b+e-size)/2,size,size,dx,dy,280,280);
-  return o;
+// Nur die Striche, auf ein Quadrat von 0 bis 1 normiert
+function norm(){
+  const p=strokes.flat(),xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);
+  const a=Math.min(...xs),c=Math.max(...xs),b=Math.min(...ys),e=Math.max(...ys),z=Math.max(c-a,e-b,40);
+  return strokes.map(t=>t.map(([i,j])=>[+((i-(a+c)/2)/z+.5).toFixed(3),+((j-(b+e)/2)/z+.5).toFixed(3)]));
 }
-// Die Welt: jeder Treffer hat seinen Platz
-const slot=i=>[6+i*56,i%2?52:14];
-const load=src=>new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.src=src});
+// Zeichnet den Anteil f der Striche und gibt die Stiftspitze zurück
+function trace(g,list,ox,oy,size,f){
+  let rest=Math.ceil(list.reduce((n,t)=>n+t.length,0)*f),tip=null;
+  g.lineCap=g.lineJoin='round';
+  for(const t of list){
+    if(rest<=0)break;
+    g.beginPath();
+    t.slice(0,rest).forEach(([i,j],k)=>{tip=[ox+i*size,oy+j*size];if(!k)g.moveTo(...tip);g.lineTo(...tip)});
+    g.stroke();rest-=t.length;
+  }
+  return tip;
+}
+// Bild für die KI: immer bildfüllend mit gleicher Linienstärke
+function render(list,width){
+  const o=document.createElement('canvas'),g=o.getContext('2d');o.width=o.height=280;
+  g.fillStyle='#fff';g.fillRect(0,0,280,280);g.strokeStyle='#000';g.lineWidth=width;
+  trace(g,list,14,14,252,1);return o;
+}
+// Die Welt: jeder Treffer hat seinen Platz, ohne weißen Hintergrund
+const slot=i=>[6+i*56,i%2?56:18];
 function person(a){
   const q=(c,i,j,k,l)=>{w.fillStyle=c;w.fillRect(a+i,104+j,k,l)};
   q('#e8707a',2,0,22,7);q('#f4d0a0',5,7,16,13);q('#1f2a4d',8,11,3,4);q('#1f2a4d',15,11,3,4);
-  q('#3346a8',5,20,16,13);q('#1f2a4d',6,33,5,9);q('#1f2a4d',15,33,5,9);q('#8a5a32',24,12,4,20);q('#f5b95c',23,6,6,7);
+  q('#3346a8',5,20,16,13);q('#1f2a4d',6,33,5,9);q('#1f2a4d',15,33,5,9);q('#f5b95c',22,22,6,6);
 }
-function scene(part,k){
+function scene(now,f){
   w.clearRect(0,0,400,150);
   w.fillStyle='#cfe8c4';w.fillRect(0,128,400,22);
   for(let i=4;i<400;i+=23){w.fillStyle='#5f9e5a';w.fillRect(i,126,3,5)}
-  w.save();w.globalCompositeOperation='multiply';
-  results.forEach((v,i)=>{if(!v.im)return;const[a,b]=slot(i),f=i===part?k:1;if(f>0)w.drawImage(v.im,0,0,280*f,280,a,b,58*f,58)});
-  w.restore();person(px);
+  let tip=null;
+  results.forEach((v,i)=>{
+    if(!v.s)return;const[a,b]=slot(i);w.strokeStyle='#111';w.lineWidth=2.5;
+    const t=trace(w,v.s,a,b,52,i===now?f:1);if(i===now)tip=t;
+  });
+  person(px);
+  if(tip){w.strokeStyle='#8a5a32';w.lineWidth=3;w.beginPath();w.moveTo(px+25,128);w.lineTo(...tip);w.stroke()}
 }
+// Die Figur läuft hin und zeichnet Strich für Strich nach
 function paint(i){
-  const to=Math.min(slot(i)[0]+40,370),from=px,t0=performance.now();
+  const to=Math.min(slot(i)[0]+36,370),from=px,t0=performance.now();let snd=0;
+  wc.scrollIntoView({block:'nearest',behavior:'smooth'});
   return new Promise(ok=>{(function step(t){
-    const k=Math.min(1,(t-t0)/600),m=Math.max(0,Math.min(1,(t-t0-600)/900));
-    px=from+(to-from)*k;scene(i,m);
-    if(m<1)requestAnimationFrame(step);else ok();
+    const k=Math.max(0,Math.min(1,(t-t0)/250)),f=Math.max(0,Math.min(1,(t-t0-250)/1600));
+    px=from+(to-from)*k;scene(i,f);
+    if(f>0&&f<1&&t-snd>70){snd=t;tone(250+Math.random()*350,.07,0,'triangle',.1)}
+    if(f<1)requestAnimationFrame(step);else{scene();ok()}
   })(t0)});
 }
 const total=()=>results.reduce((a,v)=>a+v.pts,0);
@@ -127,23 +147,27 @@ function hud(){
 function look(){
   const round=r,count=ink;sent=ink;
   busy=(async()=>{
-    const res=await ai.classify(crop(true),10);
+    const list=norm(),best={};
+    for(const width of [11,18])
+      for(const v of await ai.classify(render(list,width),10))best[v.label]=Math.max(best[v.label]||0,v.confidence);
     if(round!==r||won)return;
-    const hit=count>=15&&res.slice(0,2).some((v,i)=>match(v.label,clean(words[r]))&&(i===0||v.confidence>=.2));
+    const res=Object.entries(best).sort((a,b)=>b[1]-a[1]);
+    // Leichte Runden (1-3): Top 3, danach Top 2
+    const hit=count>=10&&res.slice(0,r<3?3:2).some(v=>match(v[0],clean(words[r])));
     if(hit){won=true;finish();return}
-    const g=res[0].label.replace(/_/g,' ');
+    const g=res[0][0].replace(/_/g,' ');
     if(live&&g!==shown&&!match(g,clean(words[r]))){shown=g;say(g+'?');sfx.guess()}
   })().catch(e=>console.log(e)).finally(()=>busy=null);
 }
 function round(){
-  wipe();ink=sent=0;won=false;live=true;left=15000;shown='';hud();scene();
+  wipe();ink=sent=0;strokes=[];won=false;window.scrollTo({top:0});live=true;left=15000;shown='';hud();scene();
   $('word').textContent='Draw: '+words[r].toUpperCase();$('guess').textContent='';$('bar').style.width='100%';sfx.start();
   let prev=Date.now(),since=0,sec=4;
   timer=setInterval(()=>{
     const t=Date.now(),d=t-prev;prev=t;left-=d;since+=d;
     $('bar').style.width=Math.max(0,left/150)+'%';
     const q=Math.ceil(left/1000);if(q<sec&&q>0){sec=q;sfx.tick()}
-    if(left<=0)finish();else if(since>2000&&!busy&&ink>sent){since=0;look()}
+    if(left<=0)finish();else if(since>1500&&!busy&&ink>sent){since=0;look()}
   },100);
 }
 async function finish(){
@@ -151,11 +175,11 @@ async function finish(){
   const time=Math.max(0,left);
   if(!won){say('Time!');if(busy)await busy;if(!won&&ink>sent){look();await busy}}
   const v={ok:won,pts:won?40+Math.round(time/250):0};
-  if(won){v.img=crop(false).toDataURL('image/png');v.im=await load(v.img)}
+  if(won)v.s=norm();
   results.push(v);hud();
   say(won?words[r].toUpperCase()+'! +'+v.pts:'Missed: '+words[r],won);
-  if(won){sfx.hit();sfx.paint();await paint(r)}else sfx.miss();
-  setTimeout(()=>{r++;if(r<7)round();else{sfx.end();try{localStorage.setItem('doodle-nb2',JSON.stringify({day,results:results.map(({im,...o})=>o)}))}catch(e){}end()}},1400);
+  if(won){sfx.hit();await paint(r)}else sfx.miss();
+  setTimeout(()=>{r++;if(r<7)round();else{sfx.end();try{localStorage.setItem('doodle-nb3',JSON.stringify({day,results}))}catch(e){}end()}},1400);
 }
 function end(){
   $('home').hidden=$('play').hidden=true;$('end').hidden=$('after').hidden=wc.hidden=false;
@@ -166,6 +190,10 @@ function end(){
   $('next').textContent='New words in '+Math.floor(wait/36e5)+'h '+Math.floor(wait%36e5/6e4)+'m';
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied ✓'}catch(e){$('copy').textContent='Press and hold the text to copy'}};
 }
+$('reset').onclick=()=>{
+  try{localStorage.removeItem('doodle-nb3')}catch(e){}
+  location.reload();
+};
 $('start').onclick=async()=>{
   $('start').disabled=true;$('info').textContent='Loading AI…';
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
@@ -173,7 +201,7 @@ $('start').onclick=async()=>{
   catch(e){console.log(e);$('info').textContent='Could not load the AI. Please reload.';$('start').disabled=false;return}
   $('home').hidden=true;$('play').hidden=wc.hidden=false;round();
 };
-(async()=>{try{const s=JSON.parse(localStorage.getItem('doodle-nb2'));if(s&&s.day===day){results=s.results;for(const v of results)if(v.img)v.im=await load(v.img);end()}}catch(e){}})();
+(async()=>{try{const s=JSON.parse(localStorage.getItem('doodle-nb3'));if(s&&s.day===day){results=s.results;end()}}catch(e){}})();
 </script>
 </body>
 </html>
