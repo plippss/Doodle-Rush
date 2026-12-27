@@ -4,110 +4,176 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Doodle Rush</title>
-<meta name="claude:search" content="Daily drawing game: draw seven words, 15 seconds each, while an AI tries to guess them. Shrinking timer bar and a result screen to share.">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/ml5@0.12.2/dist/ml5.min.js"></script>
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f0ff;--fg:#1d1638;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15102b;--fg:#f1eeff}}
-:root[data-theme="dark"]{--bg:#15102b;--fg:#f1eeff}
-body{margin:0 auto;max-width:440px;background:var(--bg);color:var(--fg);font-family:Fredoka,'Comic Sans MS',system-ui,sans-serif;text-align:center;padding:12px}
-h1,h2{margin:8px}
-#track{height:14px;border-radius:7px;background:#8884;overflow:hidden}
-#bar{height:100%;width:100%;background:#7c4dff}
-canvas{width:100%;aspect-ratio:1;background:#fff;border-radius:16px;touch-action:none;margin-top:8px}
-button{font:700 1.05rem Fredoka,'Comic Sans MS',system-ui,sans-serif;padding:12px 26px;border:0;border-radius:12px;background:#7c4dff;color:#fff;margin:6px}
-#guess{height:3.2rem;line-height:3.2rem;font-size:1.9rem;font-weight:600;font-style:italic;white-space:nowrap;overflow:hidden}
-.pop{display:inline-block;animation:pop .35s cubic-bezier(.3,1.8,.5,1)}
-.hit{color:#14935f;font-size:2.3rem;font-style:normal;font-weight:700}
+*{box-sizing:border-box}
+:root{color-scheme:light}
+html{background:#fdfbf3}
+body{margin:0 auto;max-width:440px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 54px 42px;font:20px/1.15 VT323,monospace;color:#1f2a4d;text-align:center;
+background:linear-gradient(90deg,transparent 31px,#e8707a 31px,#e8707a 33px,transparent 33px),repeating-linear-gradient(#fdfbf3 0 27px,#bcd3ee 27px 28px);min-height:100vh}
+h1{font-size:68px;line-height:.85;margin:30px 0 12px;color:#3346a8;text-shadow:4px 4px 0 #f5b95c}
+button{font:26px VT323,monospace;background:#f5b95c;color:#1f2a4d;border:3px solid #1f2a4d;border-bottom-width:7px;padding:6px 20px;margin:8px}
+#hud{display:flex;justify-content:space-between;align-items:center}
+.box{background:#fff;border:3px solid #1f2a4d;padding:3px 8px}
+#dots{display:flex;gap:3px}#dots i{width:12px;height:15px;border:2px solid #1f2a4d;background:#fff}
+#word{font-size:34px;margin:8px 0}
+#track{height:14px;border:3px solid #1f2a4d;background:#fff}#bar{height:100%;background:#35a98c}
+#draw{width:100%;aspect-ratio:1;max-height:42vh;max-width:42vh;background:#fff;border:4px solid #1f2a4d;box-shadow:6px 6px 0 #1f2a4d33;touch-action:none;margin-top:10px}
+#world{width:100%;display:block;margin-top:8px;border-bottom:4px solid #1f2a4d}
+#guess{height:46px;font-size:40px;font-style:italic;white-space:nowrap;overflow:hidden}
+.pop{display:inline-block;animation:pop .35s cubic-bezier(.3,1.8,.5,1)}.hit{color:#14835f;font-size:46px}
 @keyframes pop{from{transform:scale(.3);opacity:0}}
-#thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-#thumbs img{width:100%;border-radius:10px;border:4px solid #e0453a;box-sizing:border-box}
-#thumbs img.ok{border-color:#19a974}
-pre{font-size:1.3rem;white-space:pre-wrap}
+pre{font:24px VT323,monospace;white-space:pre-wrap}
+#ad{position:fixed;left:0;right:0;bottom:0;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));background:#222;color:#999}
 [hidden]{display:none!important}
+body{padding-top:calc(env(safe-area-inset-top,0px) + 22px)}
+#hud{display:block}#hud .box{border:0;background:none;font-size:24px}#rno{float:left}#pts{float:right}
+#dots{display:flex;justify-content:center;gap:10px;clear:both;padding-top:20px}#dots i{width:16px;height:16px}
+#word{font-size:38px;margin:26px 0 14px}#track{height:10px;border:0;background:#d5dbea}
+#draw{border-width:3px;box-shadow:none;margin-top:22px}#guess{margin-top:12px}#world{margin-top:14px}
+#clear{background:none;border:0;text-decoration:underline;font-size:22px}
+#mute{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 50px);font-size:22px;padding:4px 8px;margin:0;border-width:2px;z-index:2}
 </style>
 </head>
 <body>
-<section id="home"><h1>Doodle Rush ✏️</h1><p>7 words. 15 seconds each. Can the AI guess your drawing?</p><button id="start">Start</button><p id="info"></p></section>
-<section id="play" hidden><h2 id="word"></h2><div id="track"><div id="bar"></div></div><canvas width="400" height="400"></canvas><div id="guess" role="status"></div><button id="clear">Clear</button></section>
-<section id="end" hidden><h1 id="score"></h1><div id="thumbs"></div><pre id="out"></pre><button id="copy">Copy result</button></section>
+<section id="home"><h1>DOODLE<br>RUSH</h1><p>DAILY DRAW-OFF<br>7 words, 15 seconds each.<br>Every hit gets painted into your world!</p><button id="start">Start drawing ▶</button><p id="info"></p></section>
+<section id="play" hidden><div id="hud"><span class="box" id="rno"></span><span id="dots"></span><span class="box" id="pts"></span></div><div id="word"></div><div id="track"><div id="bar"></div></div><canvas id="draw" width="400" height="400"></canvas><div id="guess"></div><button id="clear">✎ Clear</button></section>
+<section id="end" hidden><h2 id="score"></h2></section>
+<canvas id="world" width="400" height="150" hidden></canvas>
+<section id="after" hidden><pre id="out"></pre><button id="copy">Copy result</button><p id="next"></p></section>
+<button id="mute">🔊</button>
+<div id="ad">Ad</div>
 <script>
-const DAYS=['sun,fish,house,bicycle,octopus,lighthouse,helicopter','apple,cat,tree,guitar,giraffe,windmill,mermaid','star,cup,umbrella,scissors,snail,castle,flamingo','moon,key,ladder,crab,skateboard,parachute,kangaroo','heart,hat,clock,anchor,spider,campfire,roller coaster','egg,book,pizza,snowman,camera,butterfly,submarine','cloud,door,shoe,cactus,sailboat,elephant,dragon'];
+// Ein Topf pro Runde, von leicht nach schwer. Alle aus den Quick-Draw-Kategorien.
+const POOLS=['sun,apple,star,moon,cloud,leaf,hat,cup,key,book,door',
+'fish,cat,tree,house,shoe,chair,clock,ladder,pencil,banana,pizza,cactus,snowman',
+'umbrella,scissors,snail,guitar,camera,butterfly,crab,anchor,sailboat,rainbow,mushroom,hammer,lollipop,balloon,candle,envelope,glasses',
+'bicycle,giraffe,castle,windmill,spider,elephant,campfire,airplane,rabbit,bridge,carrot,toothbrush,sword,wheel,tent,crown,drums,bed',
+'octopus,parachute,submarine,skateboard,penguin,owl,pineapple,backpack,bulldozer,hourglass,wine glass,teapot,snake,swan,whale,frog,pig,lion,bee,shark,ant,hedgehog,duck',
+'lighthouse,flamingo,kangaroo,saxophone,microwave,stethoscope,scorpion,harp,violin,trombone,lobster,raccoon,squirrel,camel,crocodile,rhinoceros,panda,parrot,sea turtle,zebra,monkey,tiger,horse,cow,sheep,dog,mouse,bear,piano',
+'helicopter,mermaid,dragon,roller coaster,firetruck,angel,yoga,ambulance,fireplace,hot air balloon,cruise ship,church,hospital,skyscraper,dolphin,police car,school bus,pickup truck,aircraft carrier,garden,jail,barn,tractor,train,canoe,motorbike,truck,van,car,bus'].map(p=>p.split(','));
 const $=id=>document.getElementById(id),n=new Date();
+let ac=null,muted=false;
+function tone(f,dur=.1,delay=0,type='square',vol=.06){
+  if(!ac||muted)return;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;
+  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur);
+}
+const sfx={
+  start:()=>{tone(440);tone(660,.15,.1)},
+  guess:()=>tone(520,.08,0,'triangle',.12),
+  tick:()=>tone(1000,.04),
+  hit:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.15,i*.08)),
+  miss:()=>{tone(220,.2,0,'sawtooth');tone(150,.3,.15,'sawtooth')},
+  paint:()=>{for(let i=0;i<7;i++)tone(300+Math.random()*300,.06,.6+i*.12,'triangle',.08)},
+  end:()=>[392,523,659,784,659,1047].forEach((f,i)=>tone(f,.18,i*.12))
+};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'🔇':'🔊'};
 const day=Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(2026,11,27))/864e5);
-const words=DAYS[((day%DAYS.length)+DAYS.length)%DAYS.length].split(',');
-const cv=document.querySelector('canvas'),x=cv.getContext('2d');
-let ai=null,busyInk=0,r=0,left=0,timer,live=false,ink=0,sent=0,busy=null,won=false,last=null,results=[];
+const words=POOLS.map(p=>p[((day%p.length)+p.length)%p.length]);
+const cv=$('draw'),x=cv.getContext('2d'),wc=$('world'),w=wc.getContext('2d');
+let ai=null,r=0,left=0,timer,live=false,ink=0,sent=0,busy=null,won=false,last=null,results=[],shown='',px=8;
 const wipe=()=>{x.fillStyle='#fff';x.fillRect(0,0,400,400);x.lineWidth=7;x.lineCap=x.lineJoin='round';x.strokeStyle='#111'};
 const pos=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left)*400/b.width,(e.clientY-b.top)*400/b.height]};
 cv.onpointerdown=e=>{if(!live)return;cv.setPointerCapture(e.pointerId);last=pos(e)};
 cv.onpointermove=e=>{if(!live||!last)return;const p=pos(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();last=p;ink++};
 cv.onpointerup=cv.onpointercancel=()=>last=null;
 $('clear').onclick=()=>{if(live){wipe();ink=sent=0}};
+const clean=s=>String(s).toLowerCase().replace(/[^a-z]/g,'');
+const match=(g,v)=>{g=clean(g);return g===v||g===v+'s'||g===v+'es'};
 const say=(t,hit)=>{const el=document.createElement('span');el.className='pop'+(hit?' hit':'');el.textContent=t;$('guess').replaceChildren(el)};
-// Zeichnung ausschneiden und zentrieren, so erkennt das Modell sie viel besser
-function crop(){
+// Ausschnitt um die Zeichnung; bold verdickt die Linien für die KI
+function crop(bold){
   const d=x.getImageData(0,0,400,400).data;let a=400,b=400,c=0,e=0;
   for(let y=0;y<400;y+=2)for(let i=0;i<400;i+=2)if(d[(y*400+i)*4]<128){a=Math.min(a,i);b=Math.min(b,y);c=Math.max(c,i);e=Math.max(e,y)}
   const size=Math.max(c-a,e-b,40)*1.15,o=document.createElement('canvas'),g=o.getContext('2d');
-  o.width=o.height=280;g.fillStyle='#fff';g.fillRect(0,0,280,280);
-  // Linien verdicken, sonst gehen sie beim Verkleinern auf 28x28 verloren
-  g.globalCompositeOperation='darken';
-  for(let dx=-6;dx<=6;dx+=3)for(let dy=-6;dy<=6;dy+=3)g.drawImage(cv,(a+c-size)/2,(b+e-size)/2,size,size,dx,dy,280,280);
+  o.width=o.height=280;g.fillStyle='#fff';g.fillRect(0,0,280,280);g.globalCompositeOperation='darken';
+  const m=bold?6:0;
+  for(let dx=-m;dx<=m;dx+=3)for(let dy=-m;dy<=m;dy+=3)g.drawImage(cv,(a+c-size)/2,(b+e-size)/2,size,size,dx,dy,280,280);
   return o;
 }
-const clean=s=>String(s).toLowerCase().replace(/[^a-z]/g,'');
-const match=(g,w)=>{g=clean(g);return g===w||g===w+'s'||g===w+'es'};
+// Die Welt: jeder Treffer hat seinen Platz
+const slot=i=>[6+i*56,i%2?52:14];
+const load=src=>new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.src=src});
+function person(a){
+  const q=(c,i,j,k,l)=>{w.fillStyle=c;w.fillRect(a+i,104+j,k,l)};
+  q('#e8707a',2,0,22,7);q('#f4d0a0',5,7,16,13);q('#1f2a4d',8,11,3,4);q('#1f2a4d',15,11,3,4);
+  q('#3346a8',5,20,16,13);q('#1f2a4d',6,33,5,9);q('#1f2a4d',15,33,5,9);q('#8a5a32',24,12,4,20);q('#f5b95c',23,6,6,7);
+}
+function scene(part,k){
+  w.clearRect(0,0,400,150);
+  w.fillStyle='#cfe8c4';w.fillRect(0,128,400,22);
+  for(let i=4;i<400;i+=23){w.fillStyle='#5f9e5a';w.fillRect(i,126,3,5)}
+  w.save();w.globalCompositeOperation='multiply';
+  results.forEach((v,i)=>{if(!v.im)return;const[a,b]=slot(i),f=i===part?k:1;if(f>0)w.drawImage(v.im,0,0,280*f,280,a,b,58*f,58)});
+  w.restore();person(px);
+}
+function paint(i){
+  const to=Math.min(slot(i)[0]+40,370),from=px,t0=performance.now();
+  return new Promise(ok=>{(function step(t){
+    const k=Math.min(1,(t-t0)/600),m=Math.max(0,Math.min(1,(t-t0-600)/900));
+    px=from+(to-from)*k;scene(i,m);
+    if(m<1)requestAnimationFrame(step);else ok();
+  })(t0)});
+}
+const total=()=>results.reduce((a,v)=>a+v.pts,0);
+function hud(){
+  $('rno').textContent='World '+(r+1)+'/7';$('pts').textContent=total()+' pts';
+  $('dots').textContent='';
+  for(let i=0;i<7;i++){const d=document.createElement('i'),v=results[i];if(v)d.style.background=v.ok?'#35a98c':'#e8707a';$('dots').append(d)}
+}
 function look(){
-  const round=r;sent=ink;
+  const round=r,count=ink;sent=ink;
   busy=(async()=>{
-    const res=await ai.classify(crop(),10);
+    const res=await ai.classify(crop(true),10);
     if(round!==r||won)return;
-    // Ab Runde 5 zählen die Top 5, davor die Top 3
-    const hit=res.slice(0,r<4?3:5).some(v=>match(v.label,clean(words[r])));
-    if(hit){won=true;say(words[r].toUpperCase()+'! 🎉',true);finish();return}
+    const hit=count>=15&&res.slice(0,2).some((v,i)=>match(v.label,clean(words[r]))&&(i===0||v.confidence>=.2));
+    if(hit){won=true;finish();return}
     const g=res[0].label.replace(/_/g,' ');
-    if(g!==shown){shown=g;say(g+'?')}
+    if(live&&g!==shown&&!match(g,clean(words[r]))){shown=g;say(g+'?');sfx.guess()}
   })().catch(e=>console.log(e)).finally(()=>busy=null);
 }
-let shown='';
 function round(){
-  wipe();ink=sent=0;won=false;live=true;left=15000;shown='';
-  $('word').textContent=(r+1)+'/7 · Draw: '+words[r].toUpperCase();$('guess').textContent='';$('bar').style.width='100%';
-  let prev=Date.now(),since=0;
+  wipe();ink=sent=0;won=false;live=true;left=15000;shown='';hud();scene();
+  $('word').textContent='Draw: '+words[r].toUpperCase();$('guess').textContent='';$('bar').style.width='100%';sfx.start();
+  let prev=Date.now(),since=0,sec=4;
   timer=setInterval(()=>{
     const t=Date.now(),d=t-prev;prev=t;left-=d;since+=d;
     $('bar').style.width=Math.max(0,left/150)+'%';
-    if(left<=0)finish();else if(since>600&&!busy&&ink>sent){since=0;look()}
+    const q=Math.ceil(left/1000);if(q<sec&&q>0){sec=q;sfx.tick()}
+    if(left<=0)finish();else if(since>2000&&!busy&&ink>sent){since=0;look()}
   },100);
 }
 async function finish(){
   if(!live)return;live=false;last=null;clearInterval(timer);
-  if(!won){
-    say('Time!');
-    if(busy)await busy;
-    if(!won&&ink>sent){look();await busy}
-  }
-  results.push({ok:won,img:cv.toDataURL('image/jpeg',.5)});
-  say(won?words[r].toUpperCase()+'! 🎉':'Missed: '+words[r],won);
-  setTimeout(()=>{r++;if(r<7)round();else{try{localStorage.setItem('doodle-gh2',JSON.stringify({day,results}))}catch(e){}end()}},1600);
+  const time=Math.max(0,left);
+  if(!won){say('Time!');if(busy)await busy;if(!won&&ink>sent){look();await busy}}
+  const v={ok:won,pts:won?40+Math.round(time/250):0};
+  if(won){v.img=crop(false).toDataURL('image/png');v.im=await load(v.img)}
+  results.push(v);hud();
+  say(won?words[r].toUpperCase()+'! +'+v.pts:'Missed: '+words[r],won);
+  if(won){sfx.hit();sfx.paint();await paint(r)}else sfx.miss();
+  setTimeout(()=>{r++;if(r<7)round();else{sfx.end();try{localStorage.setItem('doodle-nb2',JSON.stringify({day,results:results.map(({im,...o})=>o)}))}catch(e){}end()}},1400);
 }
 function end(){
-  $('home').hidden=$('play').hidden=true;$('end').hidden=false;
-  const score=results.filter(v=>v.ok).length,text=`Doodle Rush #${day+1} ${score}/7\n${results.map(v=>v.ok?'🟩':'🟥').join('')}`;
-  $('score').textContent=score+' of 7 guessed!';$('out').textContent=text;$('thumbs').textContent='';
-  results.forEach((v,i)=>{const im=new Image();im.src=v.img;im.alt=words[i];im.title=words[i];if(v.ok)im.className='ok';$('thumbs').append(im)});
+  $('home').hidden=$('play').hidden=true;$('end').hidden=$('after').hidden=wc.hidden=false;
+  px=370;scene();
+  const hits=results.filter(v=>v.ok).length,text=`Doodle Rush #${day+1} ${total()}/700\n${results.map(v=>v.ok?'🟩':'🟥').join('')}`;
+  $('score').textContent=total()+'/700 · your world has '+hits+' doodles';$('out').textContent=text;
+  const wait=new Date(new Date().setHours(24,0,0,0))-new Date();
+  $('next').textContent='New words in '+Math.floor(wait/36e5)+'h '+Math.floor(wait%36e5/6e4)+'m';
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text);$('copy').textContent='Copied ✓'}catch(e){$('copy').textContent='Press and hold the text to copy'}};
 }
 $('start').onclick=async()=>{
   $('start').disabled=true;$('info').textContent='Loading AI…';
-  try{
-    if(!ai){const c=await ml5.imageClassifier('DoodleNet');wipe();await c.classify(cv);ai=c}
-  }catch(e){console.log(e);$('info').textContent='Could not load the AI. Please reload.';$('start').disabled=false;return}
-  $('home').hidden=true;$('play').hidden=false;round();
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  try{if(!ai){const c=await ml5.imageClassifier('DoodleNet');wipe();await c.classify(cv);ai=c}}
+  catch(e){console.log(e);$('info').textContent='Could not load the AI. Please reload.';$('start').disabled=false;return}
+  $('home').hidden=true;$('play').hidden=wc.hidden=false;round();
 };
-try{const s=JSON.parse(localStorage.getItem('doodle-gh2'));if(s&&s.day===day){results=s.results;end()}}catch(e){}
+(async()=>{try{const s=JSON.parse(localStorage.getItem('doodle-nb2'));if(s&&s.day===day){results=s.results;for(const v of results)if(v.img)v.im=await load(v.img);end()}}catch(e){}})();
 </script>
 </body>
 </html>
